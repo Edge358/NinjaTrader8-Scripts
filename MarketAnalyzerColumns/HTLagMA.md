@@ -4,8 +4,7 @@
 
 A Market Analyzer column that shows how late each instrument's market data is,
 in seconds, by comparing the data's timestamp with the NinjaTrader platform
-clock. When an instrument's data stops arriving, the cell turns red and counts
-up until it starts again.
+clock. Once a trade or quote arrives during an open session, a pause in updates can start the silence count.
 It works on its own; no HTech product or chart indicator is required.
 
 ![Market Analyzer with seven futures and the HTLagMA column: six front months read a few thousandths of a second in green, and the far-month NQ 06-27 counts up in red at +2.956.](HTLagMA-Analyzer.png)
@@ -14,16 +13,20 @@ It works on its own; no HTech product or chart indicator is required.
 06-27, a thinly traded contract, has had no new data for almost three seconds,
 so its cell is red and counting.*
 
-## What the number means
+<a id="what-the-number-means"></a>
+
+## Reading the Lag cell
 
 The calculation is **platform time minus the data's timestamp**. Trades, bid
 updates and ask updates all count.
 
 | Example | Meaning |
 | --- | --- |
+| `NC` | No current reading. The row is starting, its price feed or schedule is unavailable, or it is waiting for a fresh trade or quote after a reset or session open. |
+| `EC` | The price feed is connected and the instrument's Trading Hours schedule shows the exchange is closed. |
 | `+0.125` | The newest data is 125 milliseconds late. |
 | `-0.010` | The computer's clock is 10 milliseconds behind the feed's clock. Harmless at this size. |
-| `+2.956` on red | No new data for almost 3 seconds; the cell keeps counting until data arrives. |
+| `+2.956` on red | With the default settings, the latest update was 2.956 seconds late or the silence count has reached 2.956 seconds. |
 | `+1:05`, `+1:02:05` | The same count past a minute (minutes:seconds) or an hour (hours:minutes:seconds). |
 
 Data cannot arrive before it happens, so a minus always means the two clocks
@@ -38,23 +41,22 @@ the column cannot tell a little feed delay from a little clock difference.
 
 Under a minute, the display shows a sign and three decimal places. Every
 reading carries its sign, plus or minus, so the digits stay in place when the
-sign changes. The value
-behind it is always in seconds, so sorting and Market Analyzer conditions work
-on it. The font follows the Market Analyzer grid's font settings.
+sign changes. Sorting and Market Analyzer conditions use numeric readings in seconds. The status labels carry no lag measurement. The font follows the Market Analyzer grid's font settings.
 
 ## Colors and the count
 
 | Situation | Display |
 | --- | --- |
+| `NC` or `EC` | Red text on the normal grid background. |
 | Delay under Warning seconds (default 1) | Lime-green text on the normal grid background. |
 | Delay from Warning seconds up to, but not including, Alarm seconds (default 2) | Black text on a yellow background. |
 | Delay of Alarm seconds or more | White text on a red background. |
-| No new data for Alarm seconds | White text on a red background, counting up until data arrives. |
+| Updates stop for Alarm seconds after a reading in an open session | White text on the alarm background (red by default). The count continues until updates resume, the feed disconnects, or the session closes. |
 
 Colors use the size of the difference in either direction. During normal
 trading the cell shows each update's delay and does not count, even when the
 feed is steadily late. The count starts only after Alarm seconds with no new
-data and stops as soon as data arrives again.
+data and stops as soon as data arrives again. A backward clock correction within the same session preserves the current reading and the silence count.
 
 ## Install and use
 
@@ -82,7 +84,7 @@ explains the column controls.
 | --- | --- |
 | Warning seconds | A delay at least this long shows the warning color. Default: 1. |
 | Alarm seconds | A delay at least this long shows the alarm color, and this long with no new data starts the count. Default: 2. |
-| PosColor | Text color below Warning seconds. Default: lime green. |
+| PosColor | Numeric text color below Warning seconds. Default: lime green. |
 | WarningColor | Background from Warning seconds up to Alarm seconds. Default: yellow. Text stays black. |
 | NegColor | Background at Alarm seconds or more, and while counting. Default: red. Text stays white. |
 | BarsBack | Retained setting with no effect on this column's calculation. |
@@ -92,8 +94,7 @@ numbers. Only each Stroke setting's brush is used; line width and dash style do
 not affect the cell. If Alarm seconds is not above Warning seconds, the yellow
 warning never shows.
 
-Setups saved with an earlier version of this column load with the default 1 and
-2 seconds.
+A saved setup that predates the warning and alarm settings uses their defaults of 1 and 2 seconds.
 
 ## Limits
 
@@ -109,13 +110,11 @@ daylight-saving change does not move it.
 A quiet instrument counts too. A thinly traded contract, such as a far month,
 can go a few seconds without a new trade or quote and turn red for a moment;
 that is real silence, not a fault. Front-month futures update many times a
-second and stay green unless data really stops. During the daily maintenance
-break and over a weekend, the cell counts the whole time, so you can see how
-long it has been.
+second and usually show small lag readings. The instrument's full Trading Hours schedule covers the daily break, weekends and the holidays in its template.
 
-The cell is empty until the first live data arrives. A disconnect or feed reset
-empties it again, along with the rest of the grid, and it fills in when data
-returns. Use live market data to assess current delay. Historical or replayed
+The row starts at `NC`. If you connect during a closure, `EC` can appear before the first quote. At the scheduled reopen, `EC` clears. The row shows `NC` until a fresh trade, bid or ask from the new session supplies a lag reading. If NinjaTrader switches price feeds during the session, the first fresh update from the replacement feed supplies its lag reading.
+
+Use live market data to assess current delay. Historical or replayed
 timestamps should not be interpreted as current live-feed delay.
 
 For Windows clock settings and time-server guidance, see
@@ -127,8 +126,7 @@ For Windows clock settings and time-server guidance, see
 delay. Updates that repeat the previous timestamp (one exchange event often
 arrives as a trade, a bid and an ask) are skipped, which keeps the column light. A timer refreshes the cell four times a second: it shows the latest
 delay, or the count once no update has arrived for Alarm seconds (timed with a
-`Stopwatch`, so clock changes do not affect it), and sets the colors to match. It starts with the first data and stops when the column is
-removed. `CurrentValue` remains numeric. `OnRender` draws the centered text and
+`Stopwatch`, so clock changes do not affect it), and sets the colors to match. It starts when the row goes live and stops when the column is removed. The timer checks the next scheduled opening or closing against the platform clock. `CurrentValue` remains numeric. `OnRender` draws the centered text and
 background; `Format` returns an empty string to suppress the default text. The
 grid-font helper finds the owning Market Analyzer grid so its font can be used.
 

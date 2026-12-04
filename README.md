@@ -13,7 +13,7 @@ Tools to keep on your charts or in your Market Analyzer.
 | HTFFNews | Indicator | Filter a weekly news calendar and show event lines and labels on a chart. | [Code](Indicators/HTFFNews.cs) | [Guide](Indicators/HTFFNews.md) |
 | HTOBSRecordingExample | Indicator | Resume OBS for the selected instrument across accounts; pause after all matching positions are flat. Needs HTOBSMisc. | [Code](Indicators/HTOBSRecordingExample.cs) | [Guide](Indicators/HTOBSRecordingExample.md) |
 | HTOBSMisc | Add-on | Required OBS helper for HTOBSRecordingExample. | [Code](AddOns/HTOBSMisc.cs) | [Guide](AddOns/HTOBSMisc.md) |
-| HTLagMA | Market Analyzer column | Show how late each instrument's market data is, and count up when it stops. | [Code](MarketAnalyzerColumns/HTLagMA.cs) | [Guide](MarketAnalyzerColumns/HTLagMA.md) |
+| HTLagMA | Market Analyzer column | Show feed lag during trading, `EC` during a scheduled closure, and `NC` while waiting for a reading. | [Code](MarketAnalyzerColumns/HTLagMA.cs) | [Guide](MarketAnalyzerColumns/HTLagMA.md) |
 | HTNCMA | Market Analyzer column | Show percent and point change from the prior close, with settable colors for dark or light grids. | [Code](MarketAnalyzerColumns/HTNCMA.cs) | [Guide](MarketAnalyzerColumns/HTNCMA.md) |
 | HTColorNamesPrototype | Add-on | Pick colors by name under each color setting in the newer NinjaTrader color palette. | [Code](AddOns/HTColorNamesPrototype.cs) | [Guide](AddOns/HTColorNamesPrototype.md) |
 

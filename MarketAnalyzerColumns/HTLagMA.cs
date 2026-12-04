@@ -17,12 +17,9 @@ using System.Windows.Media;
 using System.Xml.Serialization;
 using NinjaTrader.Cbi;
 using NinjaTrader.Gui;
-using NinjaTrader.Gui.Chart;
-using NinjaTrader.Gui.SuperDom;
 using NinjaTrader.Gui.Tools;
 using NinjaTrader.Data;
 using NinjaTrader.NinjaScript;
-using NinjaTrader.Core.FloatingPoint;
 
 #endregion
 
@@ -31,7 +28,7 @@ namespace NinjaTrader.NinjaScript.MarketAnalyzerColumns
 	// The value is platform time minus the newest data's timestamp, in seconds: plus means the data is late.
 	// While data arrives, the cell shows the delay of the latest trade, bid or ask update with a new timestamp.
 	// When nothing new arrives for Alarm seconds, the cell turns to the alarm color and counts up
-	// until data arrives again, so a stalled feed or the daily break shows how long it has been.
+	// during an open session. NC means no current reading; EC means a scheduled closure.
 	public class HTLagMA : Gui.NinjaScript.MarketAnalyzerColumnRenderBase
 	{
 
@@ -62,12 +59,15 @@ namespace NinjaTrader.NinjaScript.MarketAnalyzerColumns
 					posBrush		= FreezeBrush(PosColor, Brushes.LimeGreen);
 					warningBrush	= FreezeBrush(WarningColor, Brushes.Yellow);
 					negBrush		= FreezeBrush(NegColor, Brushes.Red);
-					shownFore		= posBrush;
+					shownFore		= Brushes.Red;
 					shownBack		= Brushes.Transparent;
 					ForeColor		= shownFore;
 					BackColor		= shownBack;
-					CurrentValue	= double.MinValue;	// no reading until the first live data
+					CurrentValue	= double.MinValue;	// status labels have no numeric value
+					CurrentText = "NC";
 				}
+				else if (State == State.Realtime)
+					StartTimer();
 				else if (State == State.Terminated)
 				{
 					lock (timerLock)
@@ -105,7 +105,7 @@ namespace NinjaTrader.NinjaScript.MarketAnalyzerColumns
 		#region OnMarketData
 
 			// Written by market data events, read by the timer, always together under dataLock.
-			// Nothing else runs under dataLock, so it is only ever held for a moment.
+			private DateTime sessionFloor, receivedAt;
 			private readonly object	dataLock = new object();
 			private DateTime		newestStamp;			// newest data timestamp seen; MinValue = no data (start or feed reset)
 			private double			latestDelay;			// delay of the latest update, in seconds
@@ -115,12 +115,14 @@ namespace NinjaTrader.NinjaScript.MarketAnalyzerColumns
 
 			protected override void OnMarketData(MarketDataEventArgs marketDataUpdate)
 			{
-				// A feed reset empties the cell and restores the normal colors until data arrives again.
+				// Forget the old reading even when reconnecting within the same session.
 				if (marketDataUpdate.IsReset)
 				{
 					lock (dataLock)
-						newestStamp = DateTime.MinValue;
-					lastStampTicks = 0;
+					{
+						ClearReading();
+						feedVersion++;
+					}
 					return;
 				}
 
@@ -132,16 +134,27 @@ namespace NinjaTrader.NinjaScript.MarketAnalyzerColumns
 				if (stamp.Ticks <= 0)
 					return;
 
-				// One exchange event often arrives as a trade, a bid and an ask with the same timestamp. The first of them
-				// carries the delay, so skip the repeats: that saves reading the platform clock on most updates.
-				if (stamp.Ticks == lastStampTicks)
+				// Skip duplicate trade/quote timestamps only while the same feed selection is current.
+				if (stamp.Ticks == System.Threading.Interlocked.Read(ref lastStampTicks))
+				{
+					FeedSelection cached = selectedFeed;
+					if (cached != null && cached.Version == feedVersion && cached.Instrument == marketDataUpdate.Instrument)
+						return;
+				}
+
+				FeedSelection selected = SelectFeed(marketDataUpdate.Instrument, true, true);
+				if (selected == null || selected.Connection == null)
 					return;
-				lastStampTicks = stamp.Ticks;
 
 				DateTime now = Core.Globals.Now;
 				long counter = System.Diagnostics.Stopwatch.GetTimestamp();
 				lock (dataLock)
 				{
+					if (selected.Version != feedVersion || selected != selectedFeed || stamp.Ticks == lastStampTicks
+						|| stamp < sessionFloor || now < sessionFloor)
+						return;
+					System.Threading.Interlocked.Exchange(ref lastStampTicks, stamp.Ticks);
+					receivedAt = now;
 					// Signed seconds: plus when the data's timestamp is behind the platform clock (late data);
 					// a small minus means the computer's clock is slightly behind the feed's.
 					latestDelay = (now - stamp).TotalSeconds;
@@ -153,8 +166,139 @@ namespace NinjaTrader.NinjaScript.MarketAnalyzerColumns
 						newestStamp = stamp;
 					newestAge = (now - newestStamp).TotalSeconds;
 				}
+			}
 
-				StartTimer();
+			// Call under dataLock so a feed change and its reading cannot pass each other.
+			private void ClearReading()
+			{
+				newestStamp = DateTime.MinValue;
+				System.Threading.Interlocked.Exchange(ref lastStampTicks, 0);
+			}
+
+			private sealed class FeedSelection
+			{
+				public readonly Cbi.Instrument Instrument;
+				public readonly Connection Connection;
+				public readonly int Version;
+				public readonly bool CanRetryOnTick;
+
+				public FeedSelection(Cbi.Instrument instrument, Connection connection, int version, bool canRetryOnTick)
+				{
+					Instrument = instrument;
+					Connection = connection;
+					Version = version;
+					CanRetryOnTick = canRetryOnTick;
+				}
+			}
+
+			private volatile FeedSelection selectedFeed;
+			private volatile int feedVersion;
+			private int feedErrorReported;
+			private Cbi.Instrument scheduleInstrument;
+			private TradingHours schedule;
+			private SessionIterator sessions;
+			private DateTime sessionBegin, sessionEnd, lastClock, retrySchedule, retryFeed;
+			private int scheduleVersion;
+
+			protected override void OnConnectionStatusUpdate(ConnectionStatusEventArgs update)
+			{
+				if (update.PriceStatus == update.PreviousPriceStatus)
+					return;
+				lock (dataLock)
+				{
+					if (selectedFeed != null && update.Connection == selectedFeed.Connection && update.PriceStatus != ConnectionStatus.Connected)
+						ClearReading();
+					feedVersion++;
+				}
+			}
+
+			// The first tick or refresh after a connection change selects the new feed.
+			// Resolve outside dataLock; a delayed lookup must never replace a more recent selection.
+			private FeedSelection SelectFeed(Cbi.Instrument instrument, bool retryUnavailable, bool fromTick = false)
+			{
+				if (instrument == null)
+					return null;
+				int version = feedVersion;
+				FeedSelection previous = selectedFeed;
+				if (previous != null && previous.Version == version && previous.Instrument == instrument
+					&& (!retryUnavailable || (fromTick && !previous.CanRetryOnTick)
+						|| (previous.Connection != null && previous.Connection.PriceStatus == ConnectionStatus.Connected)))
+					return previous;
+
+				Connection connection = null;
+				try
+				{
+					Connection candidate = instrument.GetMarketDataConnection();
+					if (candidate != null && candidate.PriceStatus == ConnectionStatus.Connected)
+						connection = candidate;
+				}
+				catch (Exception ex)
+				{
+					if (System.Threading.Interlocked.Exchange(ref feedErrorReported, 1) == 0)
+						try { Print("HTLagMA: " + ex.Message); } catch { }
+				}
+				lock (dataLock)
+				{
+					if (version != feedVersion || instrument != Instrument)
+						return null;
+					if (selectedFeed != previous)
+						return selectedFeed.Connection == connection ? selectedFeed : null;
+					if (previous != null && (previous.Connection != connection || previous.Instrument != instrument))
+					{
+						ClearReading();
+						if (previous.Instrument != instrument)
+							sessionFloor = DateTime.MinValue;
+					}
+					selectedFeed = new FeedSelection(instrument, connection, version, connection != null || !fromTick);
+					return selectedFeed;
+				}
+			}
+
+			// Only the refresh timer owns the iterator and advances its session.
+			private string SessionStatus(DateTime now)
+			{
+				Cbi.Instrument instrument = Instrument;
+				bool retry = now >= retryFeed || now < lastClock;
+				if (retry)
+					retryFeed = now.AddSeconds(1);
+				FeedSelection selected = SelectFeed(instrument, retry);
+				if (selected == null || selected.Connection == null || selected.Connection.PriceStatus != ConnectionStatus.Connected)
+					return "NC";
+
+				TradingHours hours = instrument.MasterInstrument.TradingHours;
+				if (hours == null)
+					return "NC";
+				bool rewoundPastOpen = now < lastClock && now < sessionBegin;
+				if (sessions == null || instrument != scheduleInstrument || hours != schedule || hours.Version != scheduleVersion || rewoundPastOpen
+					|| (now < lastClock && now < retrySchedule))
+				{
+					if (rewoundPastOpen)
+						lock (dataLock)
+							ClearReading();
+					scheduleInstrument = instrument;
+					schedule = hours;
+					scheduleVersion = hours.Version;
+					sessions = new SessionIterator(hours);
+					sessionEnd = retrySchedule = DateTime.MinValue;
+				}
+				lastClock = now;
+				if (now >= sessionEnd)
+				{
+					if (now < retrySchedule)
+						return "NC";
+					// During a break NinjaTrader can return false and still supply the next session.
+					retrySchedule = now.AddMinutes(1);
+					sessions.GetNextSession(now, false);
+					if (sessions.ActualSessionBegin == DateTime.MinValue || sessions.ActualSessionEnd <= now
+						|| sessions.ActualSessionEnd <= sessions.ActualSessionBegin)
+						return "NC";
+					retrySchedule = DateTime.MinValue;
+					sessionBegin = sessions.ActualSessionBegin;
+					sessionEnd = sessions.ActualSessionEnd;
+					lock (dataLock)
+						sessionFloor = sessionBegin;
+				}
+				return now < sessionBegin ? "EC" : null;
 			}
 
 		#endregion
@@ -172,6 +316,7 @@ namespace NinjaTrader.NinjaScript.MarketAnalyzerColumns
 			private double			shownValue = double.MinValue;
 			private Brush			shownFore, shownBack;
 			private bool			timerErrorReported;
+			private volatile string shownStatus = "NC";
 
 			private void StartTimer()
 			{
@@ -195,20 +340,27 @@ namespace NinjaTrader.NinjaScript.MarketAnalyzerColumns
 					if (terminated)
 						return;
 
-					DateTime stamp;
+					string status = SessionStatus(Core.Globals.Now);
+					if (status != null)
+					{
+						Show(double.MinValue, false, status);
+						return;
+					}
+
+					bool hasSessionReading;
 					double delay, age;
 					long counter;
 					lock (dataLock)
 					{
-						stamp = newestStamp;
+						hasSessionReading = receivedAt >= sessionBegin && receivedAt < sessionEnd && newestStamp >= sessionBegin;
 						delay = latestDelay;
 						age = newestAge;
 						counter = arrivalCounter;
 					}
 
-					if (stamp == DateTime.MinValue)
+					if (!hasSessionReading)
 					{
-						Show(double.MinValue, false);
+						Show(double.MinValue, false, "NC");
 						return;
 					}
 
@@ -229,6 +381,8 @@ namespace NinjaTrader.NinjaScript.MarketAnalyzerColumns
 				}
 				catch (Exception ex)
 				{
+					// Clear any stale EC or lag if the feed or schedule could not be read.
+					try { Show(double.MinValue, false, "NC"); } catch { }
 					// An error on a timer thread must never reach NinjaTrader; report it once.
 					if (!timerErrorReported)
 					{
@@ -242,9 +396,9 @@ namespace NinjaTrader.NinjaScript.MarketAnalyzerColumns
 				}
 			}
 
-			private void Show(double value, bool silent)
+			private void Show(double value, bool silent, string status = null)
 			{
-				Brush fore = posBrush;
+				Brush fore = status == null ? posBrush : Brushes.Red;
 				Brush back = Brushes.Transparent;
 				if (value != double.MinValue)
 				{
@@ -262,8 +416,13 @@ namespace NinjaTrader.NinjaScript.MarketAnalyzerColumns
 					}
 				}
 
-				if (value == shownValue && fore == shownFore && back == shownBack)
+				if (value == shownValue && fore == shownFore && back == shownBack && status == shownStatus)
 					return;
+				if (status != shownStatus)
+				{
+					shownStatus = status;
+					CurrentText = status ?? string.Empty;
+				}
 				shownValue	= value;
 				shownFore	= fore;
 				shownBack	= back;
@@ -314,14 +473,15 @@ namespace NinjaTrader.NinjaScript.MarketAnalyzerColumns
 				dc.DrawRectangle(back, null, new Rect(0, 0, renderSize.Width, renderSize.Height));
 
 			double value = CurrentValue;
-			if (value == double.MinValue)
-				return;	// no reading yet: leave the cell empty
+			if (Instrument == null)
+				return;
+			string label = value == double.MinValue ? (shownStatus ?? "NC") : FormatLag(value);
 
 			Brush textBrush = ForeColor ?? Application.Current.TryFindResource("MAGridForeground") as Brush ?? Brushes.White;
 			double pixelsPerDip = Owner == null ? 1 : VisualTreeHelper.GetDpi(Owner).PixelsPerDip;
 			SimpleFont gridFont = GetGridFont();
 			FormattedText formattedText = new FormattedText(
-				FormatLag(value),
+				label,
 				Core.Globals.GeneralOptions.CurrentCulture,
 				FlowDirection.LeftToRight,
 				ToTypeface(gridFont),
