@@ -15,6 +15,8 @@ Tools to keep on your charts or in your Market Analyzer.
 | HTOBSMisc | Add-on | Required OBS helper for HTOBSRecordingExample. | [Code](AddOns/HTOBSMisc.cs) | [Guide](AddOns/HTOBSMisc.md) |
 | HTLagMA | Market Analyzer column | Show feed lag during trading, `EC` during a scheduled closure, and `NC` while waiting for a reading. | [Code](MarketAnalyzerColumns/HTLagMA.cs) | [Guide](MarketAnalyzerColumns/HTLagMA.md) |
 | HTNCMA | Market Analyzer column | Show percent and point change from the prior close, with settable colors for dark or light grids. | [Code](MarketAnalyzerColumns/HTNCMA.cs) | [Guide](MarketAnalyzerColumns/HTNCMA.md) |
+| HTConnectionMA | Market Analyzer column | Turn red when a connection or its price feed drops and pink when NinjaTrader's historical data server does, with a running count; yellow for a few minutes once everything is back. Needs HTConnectionWatch. | [Code](MarketAnalyzerColumns/HTConnectionMA.cs) | [Guide](MarketAnalyzerColumns/HTConnectionMA.md) |
+| HTConnectionWatch | Add-on | Required helper for HTConnectionMA: remembers every connection drop from the moment NinjaTrader starts. | [Code](AddOns/HTConnectionWatch.cs) | [Guide](AddOns/HTConnectionWatch.md) |
 | HTColorNamesPrototype | Add-on | Pick colors by name under each color setting in the newer NinjaTrader color palette. | [Code](AddOns/HTColorNamesPrototype.cs) | [Guide](AddOns/HTColorNamesPrototype.md) |
 
 ## Coding examples
