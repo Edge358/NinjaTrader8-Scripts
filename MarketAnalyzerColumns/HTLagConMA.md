@@ -1,6 +1,6 @@
 # HTLagConMA
 
-[Script directory](../README.md) | [Column source](HTLagConMA.cs) | [Required add-on](../AddOns/HTConnectionWatch.cs)
+[Script directory](../README.md) | [Column source](HTLagConMA.cs) | [Required add-on](../AddOns/HTConnectionWatch.cs) | [Watch it being built](https://youtu.be/7Auum2HWnKM)
 
 HTLagConMA combines live lag and connection warnings in one Market Analyzer
 cell per instrument. The number shows how late the latest trade or quote

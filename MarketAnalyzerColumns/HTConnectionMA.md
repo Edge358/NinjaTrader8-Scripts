@@ -1,6 +1,6 @@
 # HTConnectionMA
 
-[Back to the script directory](../README.md) | [View the source](HTConnectionMA.cs) | [The add-on it needs](../AddOns/HTConnectionWatch.md)
+[Back to the script directory](../README.md) | [View the source](HTConnectionMA.cs) | [The add-on it needs](../AddOns/HTConnectionWatch.md) | [Watch it being built](https://youtu.be/eOrlvd_9Sp4)
 
 HTConnectionMA shows connection problems across NinjaTrader. Every row
 shows the same warning, so one row is enough. While a connection is down
