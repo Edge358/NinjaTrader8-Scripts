@@ -13,10 +13,11 @@ Tools to keep on your charts or in your Market Analyzer.
 | HTFFNews | Indicator | Filter a weekly news calendar and show event lines and labels on a chart. | [Code](Indicators/HTFFNews.cs) | [Guide](Indicators/HTFFNews.md) |
 | HTOBSRecordingExample | Indicator | Resume OBS for the selected instrument across accounts; pause after all matching positions are flat. Needs HTOBSMisc. | [Code](Indicators/HTOBSRecordingExample.cs) | [Guide](Indicators/HTOBSRecordingExample.md) |
 | HTOBSMisc | Add-on | Required OBS helper for HTOBSRecordingExample. | [Code](AddOns/HTOBSMisc.cs) | [Guide](AddOns/HTOBSMisc.md) |
-| HTLagMA | Market Analyzer column | Show feed lag during trading, `EC` during a scheduled closure, and `NC` while waiting for a reading. | [Code](MarketAnalyzerColumns/HTLagMA.cs) | [Guide](MarketAnalyzerColumns/HTLagMA.md) |
+| HTLagMA | Market Analyzer column | Show live lag for each instrument. Works on its own. | [Code](MarketAnalyzerColumns/HTLagMA.cs) | [Guide](MarketAnalyzerColumns/HTLagMA.md) |
+| HTLagConMA | Market Analyzer column | Show lag and connection warnings together for each instrument. Needs HTConnectionWatch. | [Code](MarketAnalyzerColumns/HTLagConMA.cs) | [Guide](MarketAnalyzerColumns/HTLagConMA.md) |
+| HTConnectionMA | Market Analyzer column | Show the highest-priority connection drop on every row, with a running count and a recovery reminder. Needs HTConnectionWatch. | [Code](MarketAnalyzerColumns/HTConnectionMA.cs) | [Guide](MarketAnalyzerColumns/HTConnectionMA.md) |
+| HTConnectionWatch | Add-on | Monitor connection drops for HTConnectionMA and HTLagConMA. One copy serves both. | [Code](AddOns/HTConnectionWatch.cs) | [Guide](AddOns/HTConnectionWatch.md) |
 | HTNCMA | Market Analyzer column | Show percent and point change from the prior close, with settable colors for dark or light grids. | [Code](MarketAnalyzerColumns/HTNCMA.cs) | [Guide](MarketAnalyzerColumns/HTNCMA.md) |
-| HTConnectionMA | Market Analyzer column | Turn red when a connection or its price feed drops and pink when NinjaTrader's historical data server does, with a running count; yellow for a few minutes once everything is back. Needs HTConnectionWatch. | [Code](MarketAnalyzerColumns/HTConnectionMA.cs) | [Guide](MarketAnalyzerColumns/HTConnectionMA.md) |
-| HTConnectionWatch | Add-on | Required helper for HTConnectionMA: remembers every connection drop from the moment NinjaTrader starts. | [Code](AddOns/HTConnectionWatch.cs) | [Guide](AddOns/HTConnectionWatch.md) |
 | HTColorNamesPrototype | Add-on | Pick colors by name under each color setting in the newer NinjaTrader color palette. | [Code](AddOns/HTColorNamesPrototype.cs) | [Guide](AddOns/HTColorNamesPrototype.md) |
 
 ## Coding examples
@@ -66,23 +67,30 @@ sit in an `HTProducts` folder inside their category, such as
 
 ## Installing a script
 
-1. Open NinjaTrader and its NinjaScript Editor.
-2. Copy the script's `.cs` file into the matching folder under
-   `Documents\NinjaTrader 8\bin\Custom`, using NinjaTrader's Documents
-   location:
+Read the script's guide first. Save the `.cs` file under its original
+name and include any required helper. For **HTConnectionMA** or
+**HTLagConMA**, install [HTConnectionWatch.cs](AddOns/HTConnectionWatch.cs)
+first. If you already have the add-on, skip that step.
+
+1. Open the NinjaScript Editor in NinjaTrader.
+2. Copy each required `.cs` file into its category folder under
+   `Documents\NinjaTrader 8\bin\Custom`. Use the Documents folder that
+   NinjaTrader uses on your computer.
 
    | Script category | Destination under Custom |
    | --- | --- |
    | Indicator | `Indicators` |
    | Strategy | `Strategies` |
    | Market Analyzer column | `MarketAnalyzerColumns` |
-   | Add-on/helper | `AddOns` |
+   | Add-on or helper | `AddOns` |
 
-3. With the editor open, NinjaTrader compiles the new file on its own. If
-   nothing happens, press **F5** in the editor.
+3. With the editor open, NinjaTrader normally compiles the files
+   automatically. If needed, compile with **F5** in the editor. Resolve
+   any errors before using the script.
 
-Copy the `.cs` file only, not its guide, pictures or the collection folder.
-Follow its guide for setup.
+Keep guides, pictures and backup copies outside `Custom`. Copying the
+entire collection can cause compile errors if a required product is
+missing.
 
 ## Reading the examples
 

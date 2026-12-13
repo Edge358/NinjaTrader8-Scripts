@@ -2,26 +2,49 @@
 
 [Back to the script directory](../README.md) | [View the source](HTConnectionWatch.cs)
 
-The add-on behind the [HTConnectionMA](../MarketAnalyzerColumns/HTConnectionMA.md)
-Market Analyzer column. Install both files and follow that guide.
+HTConnectionWatch monitors connections, price feeds and NinjaTrader's
+historical data and information servers. It runs automatically and
+places no orders.
 
-From the moment NinjaTrader starts, it remembers every connection drop: each
-connection and its price feed, and NinjaTrader's historical data and
-information servers. It changes nothing in NinjaTrader and places no orders.
-Its one menu item, **Tools > Clear Connection Drops** in the Control Center,
-forgets the drops that are over, which turns a yellow cell green at once.
+## Which column do I need?
 
-## Calls
+| What you want to see | Market Analyzer column |
+| --- | --- |
+| One warning across all connections, with elapsed time and a recovery reminder | [HTConnectionMA](../MarketAnalyzerColumns/HTConnectionMA.md) |
+| Live lag for each instrument with connection warnings behind the reading | [HTLagConMA](../MarketAnalyzerColumns/HTLagConMA.md) |
 
-Another script can read the same record:
+## Install once
 
-- `HTConnectionWatch.GetDrops()` returns every remembered drop, oldest first:
-  `What` (a connection's name, `HDS` or `Info`), `Kind` (`Connection`,
-  `PriceFeed` or `Server`), `Start`, `End`, and `Ongoing` while it is still
-  down.
-- `HTConnectionWatch.ClearDrops()` forgets the drops that are over and returns
-  how many.
-- `HTConnectionWatch.IsWatching` is true while the add-on is running.
+Both columns use [HTConnectionWatch.cs](HTConnectionWatch.cs).
+Follow the [installation steps](../README.md#installing-a-script) and
+place the add-on in `AddOns` before installing either column in
+`MarketAnalyzerColumns`. If you already have the add-on, keep one copy
+under its original name. A second copy can prevent compilation.
 
-If NinjaTrader reports that `HTConnectionWatch` already exists, another script
-on your computer uses the same name. Remove one of them before compiling.
+The add-on has no display of its own. Add the column you want to
+Market Analyzer. If the monitor is inactive, HTConnectionMA shows
+`No watch` and HTLagConMA shows `NW`. A disconnected feed alone does
+not stop monitoring.
+
+## What the monitor remembers
+
+Monitoring begins when the add-on starts. Each reported loss remains
+active until NinjaTrader reports that service has returned. A manual
+disconnect alone does not count as a loss.
+
+Both columns share the same history. The end of a recovery reminder
+does not erase a drop. When a new drop brings the total above 200,
+the monitor removes the oldest completed drops first. Active drops
+always stay on the list, even if there are more than 200 of them.
+Restarting NinjaTrader clears the history.
+
+## For script authors
+
+- `HTConnectionWatch.IsWatching` tells you whether monitoring is active.
+- `HTConnectionWatch.GetDrops()` returns the retained drops, oldest first.
+  Each entry has a name (`What`), a `Kind` of `Connection`, `PriceFeed`
+  or `Server`, local `Start` and `End` times, and an `Ongoing` flag.
+  Server names are `HDS` and `Info`. Check `Ongoing` before using `End`.
+- `HTConnectionWatch.ClearDrops()` removes completed drops for **all**
+  readers and returns the number removed. It leaves active drops in
+  place. Clearing completed drops also clears the recovery reminder.

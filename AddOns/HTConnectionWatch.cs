@@ -1,16 +1,13 @@
 // HTConnectionWatch by Edge358
 // https://github.com/Edge358/NinjaTrader8-Scripts
 // https://www.htech.net | https://www.youtube.com/@HtechNet
-// Remembers every connection drop for the HTConnectionMA Market Analyzer column.
+// Remembers connection drops for the HTConnectionMA and HTLagConMA Market Analyzer columns.
 // Watches each connection and its price feed, and NinjaTrader's historical data and information servers.
-// It changes nothing in NinjaTrader; Tools > Clear Connection Drops forgets the drops that are over.
 // A drop starts when NinjaTrader reports a connection lost and ends only when it is connected again.
 using System;
 using System.Collections.Generic;
 using System.Windows;
-using System.Windows.Controls;
 using NinjaTrader.Cbi;
-using NinjaTrader.Gui.Tools;
 
 namespace NinjaTrader.NinjaScript.AddOns
 {
@@ -36,16 +33,13 @@ namespace NinjaTrader.NinjaScript.AddOns
 		private volatile bool	stopped;
 		private bool			started, errorReported;
 		private int				unsubscribed;
-		private Window			controlCenter;
-		private NTMenuItem		toolsMenu, clearItem;
-		private Separator		clearSeparator;
 
 		protected override void OnStateChange()
 		{
 			if (State == State.SetDefaults)
 			{
 				Name		= "HTConnectionWatch";
-				Description	= "Remembers connection drops for the HTConnectionMA Market Analyzer column.";
+				Description	= "Monitors connections for HTConnectionMA and HTLagConMA.";
 			}
 			else if (State == State.Terminated)
 				Stop();
@@ -164,16 +158,9 @@ namespace NinjaTrader.NinjaScript.AddOns
 
 		private void Stop()
 		{
+			// Keep watching until a newer copy takes over (see Start).
 			lock (startLock)
-			{
-				if (stopped)
-					return;
 				stopped = true;
-			}
-			// Keep watching until a newer copy takes over (see Start), so a recompile leaves no gap.
-			Window window = controlCenter;
-			if (window != null && !window.Dispatcher.HasShutdownStarted)
-				window.Dispatcher.BeginInvoke(new Action(RemoveMenu));
 		}
 
 		// True while this copy keeps the record. A stopped copy that was replaced stops listening.
@@ -303,70 +290,10 @@ namespace NinjaTrader.NinjaScript.AddOns
 
 		#endregion
 
-		#region Control Center menu
-
 		protected override void OnWindowCreated(Window window)
 		{
-			if (!(window is NinjaTrader.Gui.ControlCenter))
-				return;
-			Start();
-			if (stopped || clearItem != null)
-				return;
-			try
-			{
-				toolsMenu = ((NinjaTrader.Gui.ControlCenter)window).FindFirst("ControlCenterMenuItemTools") as NTMenuItem;
-				if (toolsMenu == null)
-					return;
-				controlCenter	= window;
-				clearSeparator	= new Separator();
-				clearItem		= new NTMenuItem
-				{
-					Header	= "Clear Connection Drops",
-					ToolTip	= "HTConnectionWatch: forget the connection drops that are over",
-					Style	= Application.Current.TryFindResource("MainMenuItem") as Style
-				};
-				clearItem.Click += OnClearClick;
-				toolsMenu.Items.Add(clearSeparator);
-				toolsMenu.Items.Add(clearItem);
-				// Stopped while the item was being added: take it off again.
-				if (stopped)
-					RemoveMenu();
-			}
-			catch (Exception ex) { ReportOnce(ex); }
+			if (window is NinjaTrader.Gui.ControlCenter)
+				Start();
 		}
-
-		protected override void OnWindowDestroyed(Window window)
-		{
-			if (window != null && ReferenceEquals(window, controlCenter))
-				RemoveMenu();
-		}
-
-		private void OnClearClick(object sender, RoutedEventArgs e)
-		{
-			ClearDrops();
-		}
-
-		private void RemoveMenu()
-		{
-			try
-			{
-				if (toolsMenu != null)
-				{
-					if (clearItem != null && toolsMenu.Items.Contains(clearItem))
-						toolsMenu.Items.Remove(clearItem);
-					if (clearSeparator != null && toolsMenu.Items.Contains(clearSeparator))
-						toolsMenu.Items.Remove(clearSeparator);
-				}
-				if (clearItem != null)
-					clearItem.Click -= OnClearClick;
-			}
-			catch { }
-			clearItem		= null;
-			clearSeparator	= null;
-			toolsMenu		= null;
-			controlCenter	= null;
-		}
-
-		#endregion
 	}
 }

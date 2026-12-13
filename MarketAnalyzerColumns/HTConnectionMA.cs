@@ -20,8 +20,7 @@ namespace NinjaTrader.NinjaScript.MarketAnalyzerColumns
 	// Green OK: nothing is down. While something is down the cell shows its name and a running count:
 	// red for a lost connection, dark red for a lost price feed, pink for NinjaTrader's historical data server
 	// (and its information server, when that setting is on).
-	// Yellow: everything is back; it shows what dropped and when it started, for Recovered minutes
-	// (or until Tools > Clear Connection Drops in the Control Center), then turns green again.
+	// Yellow shows what dropped and when it started. After Recovered minutes the cell returns to green.
 	// The cell's value is 0 (green), 1 (yellow), 2 (pink), 3 (dark red) or 4 (red), so a Market Analyzer
 	// condition or alert can use it; -1 means the HTConnectionWatch add-on is not running.
 	// Every row shows the same thing: the drops belong to NinjaTrader, not to the row's instrument.
