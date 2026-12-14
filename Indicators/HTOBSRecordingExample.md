@@ -1,6 +1,6 @@
 # HTOBSRecordingExample
 
-[Back to the script directory](../README.md) | [Indicator source](HTOBSRecordingExample.cs) | [Required OBS helper](../AddOns/HTOBSMisc.cs)
+[Back to the script directory](../README.md) | [View the source](HTOBSRecordingExample.cs) | [The add-on it needs](../AddOns/HTOBSMisc.md)
 
 Keep one OBS recording for the day and capture the time you spend in a position.
 You start the recording and pause it each morning. This indicator resumes it
