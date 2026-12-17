@@ -101,6 +101,6 @@ came from, where there is one. Code comments explain the implementation.
 
 By Edge358 · [htech.net](https://www.htech.net) ·
 [YouTube](https://www.youtube.com/@HtechNet) ·
-[This collection](https://github.com/Edge358/NinjaTrader8-Scripts)
+[This collection](https://github.com/HtechNet/NinjaTrader8-Scripts)
 
 Free for personal use. Do not resell or republish without credit.
